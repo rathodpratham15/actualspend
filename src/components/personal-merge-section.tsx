@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Search, X } from "lucide-react";
 import { usd, dateShort } from "@/lib/format";
+import { MarkSharedForm } from "@/components/mark-shared-form";
 
 export type PersonalRow = {
   recId: string;
@@ -115,10 +116,8 @@ function SwPicker({
 
 export function PersonalMergeSection({
   rows,
-  markSharedSlot,
 }: {
   rows: PersonalRow[];
-  markSharedSlot: (reconId: string, bankAmt: number, overridden: boolean, actual: number) => React.ReactNode;
 }) {
   const router = useRouter();
   const [selecting, setSelecting] = useState(false);
@@ -254,8 +253,13 @@ export function PersonalMergeSection({
               </div>
 
               {/* Mark-shared form only shown when not in select mode */}
-              {!selecting &&
-                markSharedSlot(r.recId, bankAmt, overridden, actual)}
+              {!selecting && (
+                <MarkSharedForm
+                  reconId={r.recId}
+                  defaultAmount={overridden ? actual : bankAmt}
+                  bankAmount={bankAmt}
+                />
+              )}
             </div>
           );
         })}

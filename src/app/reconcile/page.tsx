@@ -26,7 +26,6 @@ import { ReconAwaitingCard } from "@/components/recon-awaiting-card";
 import { ReconNmCard, type NmBankTxn, type NmSwExpense } from "@/components/recon-nm-card";
 import { SubtractionBlock } from "@/components/subtraction-block";
 import { RunReconcileButton } from "@/components/run-reconcile-button";
-import { MarkSharedForm } from "@/components/mark-shared-form";
 import { ReconcileTabs } from "@/components/reconcile-tabs";
 import { TimeRangePicker } from "@/components/time-range-picker";
 import { parsePeriod } from "@/lib/dashboard/period";
@@ -485,16 +484,7 @@ export default async function ReconcilePage({
   }));
 
   const personalContent = (
-    <PersonalMergeSection
-      rows={personalRows}
-      markSharedSlot={(reconId, bankAmt, overridden, actual) => (
-        <MarkSharedForm
-          reconId={reconId}
-          defaultAmount={overridden ? actual : bankAmt}
-          bankAmount={bankAmt}
-        />
-      )}
-    />
+    <PersonalMergeSection rows={personalRows} />
   );
 
   return (
