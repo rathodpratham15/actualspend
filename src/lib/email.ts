@@ -44,3 +44,36 @@ export async function sendPasswordResetEmail(
     `,
   });
 }
+
+export async function sendVerificationEmail(
+  to: string,
+  verifyUrl: string,
+): Promise<void> {
+  if (!process.env.RESEND_API_KEY) {
+    console.log(`[email] Verification link for ${to}:\n${verifyUrl}`);
+    return;
+  }
+
+  await getResend().emails.send({
+    from: FROM,
+    to,
+    subject: "Verify your ActualSpend email",
+    html: `
+      <div style="font-family:sans-serif;max-width:480px;margin:auto;padding:32px 24px">
+        <h2 style="font-size:20px;margin-bottom:8px">Confirm your email</h2>
+        <p style="color:#666;margin-bottom:24px">
+          Click the button below to finish creating your account.
+          This link expires in <strong>24 hours</strong>.
+        </p>
+        <a href="${verifyUrl}"
+           style="display:inline-block;padding:10px 20px;background:#000;color:#fff;
+                  border-radius:6px;text-decoration:none;font-size:14px">
+          Verify email
+        </a>
+        <p style="margin-top:24px;font-size:12px;color:#999">
+          If you didn't create an account, you can safely ignore this email.
+        </p>
+      </div>
+    `,
+  });
+}

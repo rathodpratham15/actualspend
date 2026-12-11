@@ -9,7 +9,6 @@ export async function GET() {
     return Response.json({
       ok: true,
       ts: new Date().toISOString(),
-      plaidEnv: process.env.PLAID_ENV ?? "sandbox",
     });
   } catch (err) {
     console.error("[health] db check failed", err);

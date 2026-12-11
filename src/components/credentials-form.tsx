@@ -13,6 +13,7 @@ export function CredentialsForm({ mode }: Props) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,6 +32,9 @@ export function CredentialsForm({ mode }: Props) {
           setError(data.error ?? "Registration failed.");
           return;
         }
+        // Account stays locked until the emailed link is clicked.
+        setSent(true);
+        return;
       }
 
       const result = await signIn("credentials", {
@@ -40,7 +44,7 @@ export function CredentialsForm({ mode }: Props) {
       });
 
       if (result?.error) {
-        setError("Incorrect email or password.");
+        setError("Incorrect email or password, or your email isn't verified yet.");
         return;
       }
 
@@ -52,6 +56,15 @@ export function CredentialsForm({ mode }: Props) {
       setBusy(false);
     }
   };
+
+  if (sent) {
+    return (
+      <p className="text-sm text-secondary leading-relaxed" role="status">
+        Check <span className="text-foreground">{email}</span> for a verification
+        link. Once you click it, come back and sign in.
+      </p>
+    );
+  }
 
   return (
     <form onSubmit={submit} className="space-y-3">
