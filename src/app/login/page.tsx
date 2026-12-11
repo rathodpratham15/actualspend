@@ -21,7 +21,12 @@ function GoogleIcon() {
   );
 }
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ verify?: string }>;
+}) {
+  const { verify } = await searchParams;
   const session = await auth();
   if (session?.user) redirect("/");
   const samlEnabled = isSamlConfigured();
@@ -62,6 +67,17 @@ export default async function LoginPage() {
             <p className="mt-3 text-secondary text-sm leading-relaxed">
               See how much you actually spent — after roommates pay you back.
             </p>
+
+            {verify === "ok" && (
+              <p className="mt-4 text-xs text-emerald-accent" role="status">
+                Email verified — you can sign in now.
+              </p>
+            )}
+            {verify === "invalid" && (
+              <p className="mt-4 text-xs text-red-500" role="alert">
+                That verification link is invalid or has expired. Register again to get a new one.
+              </p>
+            )}
 
             {/* Google */}
             <form

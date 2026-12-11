@@ -23,11 +23,13 @@ export async function POST(req: Request) {
 
   // In environments without Plaid keys configured, skip verification entirely
   // (otherwise verifyPlaidWebhook would fail on the /webhook_verification_key
-  // call). This branch is for local dev only — production must have keys.
+  // call). Local dev only.
+  // Never skippable in production, whatever the env flags say.
   const skipVerify =
-    !process.env.PLAID_CLIENT_ID ||
-    !process.env.PLAID_SECRET ||
-    process.env.PLAID_WEBHOOK_VERIFY === "false";
+    process.env.NODE_ENV !== "production" &&
+    (!process.env.PLAID_CLIENT_ID ||
+      !process.env.PLAID_SECRET ||
+      process.env.PLAID_WEBHOOK_VERIFY === "false");
 
   if (!skipVerify) {
     const v = await verifyPlaidWebhook(jwtToken, rawBody);

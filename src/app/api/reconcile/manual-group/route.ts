@@ -19,20 +19,28 @@ export async function POST(req: Request) {
   }
   const userId = session.user.id;
 
-  const body = (await req.json()) as {
-    reconIds: string[];
-    splitwiseExpenseId: string;
-  };
+  let body: { reconIds?: unknown; splitwiseExpenseId?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return new Response("Invalid JSON", { status: 400 });
+  }
 
   if (
     !Array.isArray(body.reconIds) ||
     body.reconIds.length < 2 ||
+    body.reconIds.length > 100 ||
+    !body.reconIds.every((x) => typeof x === "string") ||
+    typeof body.splitwiseExpenseId !== "string" ||
     !body.splitwiseExpenseId
   ) {
     return new Response("reconIds (≥2) and splitwiseExpenseId required", {
       status: 400,
     });
   }
+
+  const reconIds = body.reconIds as string[];
+  const splitwiseExpenseId = body.splitwiseExpenseId;
 
   // Verify all recon rows belong to this user and are PERSONAL_EXPENSE
   const reconRows = await db
@@ -44,12 +52,12 @@ export async function POST(req: Request) {
     .where(
       and(
         eq(reconciliations.userId, userId),
-        inArray(reconciliations.id, body.reconIds),
+        inArray(reconciliations.id, reconIds),
         eq(reconciliations.reconciliationType, RECONCILIATION_TYPES.PERSONAL_EXPENSE),
       ),
     );
 
-  if (reconRows.length !== body.reconIds.length) {
+  if (reconRows.length !== reconIds.length) {
     return new Response("One or more rows not found or not personal expenses", {
       status: 404,
     });
@@ -61,7 +69,7 @@ export async function POST(req: Request) {
     .from(splitwiseExpenses)
     .where(
       and(
-        eq(splitwiseExpenses.id, body.splitwiseExpenseId),
+        eq(splitwiseExpenses.id, splitwiseExpenseId),
         eq(splitwiseExpenses.userId, userId),
       ),
     )
@@ -85,32 +93,22 @@ export async function POST(req: Request) {
   const totalBankAmt = txnAmounts.reduce((s, t) => s + Number(t.amount), 0);
   const userShare = Number(swExp.userShare);
 
-  // Delete old personal-expense rows
-  await db
-    .delete(reconciliations)
-    .where(
-      and(
-        eq(reconciliations.userId, userId),
-        inArray(reconciliations.id, body.reconIds),
-      ),
-    );
-
-  // Create N:1 group — one row per bank txn, each pointing to the same SW expense
   const groupId = crypto.randomUUID();
   const manualReason: MatchReason[] = [
     { kind: "text", weight: 1, detail: "Manually grouped by user" },
   ];
 
-  for (const row of reconRows) {
+  // Create N:1 group — one row per bank txn, each pointing to the same SW
+  // expense. Delete + inserts run as one atomic batch so a failure part-way
+  // can't leave the user's transactions without any reconciliation row.
+  const inserts = reconRows.map((row) => {
     const bankAmt = row.transactionId ? (amtById.get(row.transactionId) ?? 0) : 0;
     const proportion = totalBankAmt > 0 ? bankAmt / totalBankAmt : 1 / reconRows.length;
-    const actualAmount = (userShare * proportion).toFixed(2);
-
-    await db.insert(reconciliations).values({
+    return db.insert(reconciliations).values({
       userId,
       transactionId: row.transactionId ?? null,
-      splitwiseExpenseId: body.splitwiseExpenseId,
-      actualAmount,
+      splitwiseExpenseId,
+      actualAmount: (userShare * proportion).toFixed(2),
       reconciliationType: RECONCILIATION_TYPES.FRONTED_SHARED_EXPENSE,
       state: STATES.MANUAL_MATCH,
       confidence: null,
@@ -118,7 +116,19 @@ export async function POST(req: Request) {
       nmGroupId: groupId,
       linkedExpenses: null,
     });
-  }
+  });
+
+  await db.batch([
+    db
+      .delete(reconciliations)
+      .where(
+        and(
+          eq(reconciliations.userId, userId),
+          inArray(reconciliations.id, reconIds),
+        ),
+      ),
+    ...inserts,
+  ] as unknown as [(typeof inserts)[number], ...(typeof inserts)[number][]]);
 
   return Response.json({ ok: true, groupId });
 }

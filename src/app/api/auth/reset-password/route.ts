@@ -9,8 +9,12 @@ import { users, passwordResetTokens } from "@/lib/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { createHash } from "crypto";
 import bcrypt from "bcryptjs";
+import { clientIp, rateLimitOrReject } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  const limited = await rateLimitOrReject(`reset:${clientIp(req)}`, "signup");
+  if (limited) return limited;
+
   let body: { token?: string; password?: string };
   try {
     body = await req.json();
@@ -24,6 +28,9 @@ export async function POST(req: Request) {
   }
   if (password.length < 8) {
     return Response.json({ error: "Password must be at least 8 characters" }, { status: 400 });
+  }
+  if (password.length > 128) {
+    return Response.json({ error: "Password must be at most 128 characters" }, { status: 400 });
   }
 
   const tokenHash = createHash("sha256").update(token).digest("hex");
@@ -51,7 +58,8 @@ export async function POST(req: Request) {
   await Promise.all([
     db
       .update(users)
-      .set({ passwordHash })
+      // Receiving the reset email also proves inbox ownership.
+      .set({ passwordHash, emailVerified: new Date() })
       .where(eq(users.id, row.userId)),
     db
       .update(passwordResetTokens)
